@@ -22,7 +22,7 @@ const INLINE_TAGS = new Set([
 ]);
 const KEPT_INLINE_TAGS = new Set(['B', 'STRONG', 'I', 'EM']);
 const CONTAINER_TAGS = new Set(['DIV', 'SECTION', 'ARTICLE', 'MAIN', 'HEADER', 'FOOTER', 'BLOCKQUOTE']);
-const REMOVED_TAGS = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT']);
+const REMOVED_TAGS = 'script, style, template, noscript';
 
 const PARAGRAPH_SIZES: Record<string, string> = {
   'govuk-body-l': 'body-l',
@@ -60,7 +60,7 @@ function collapse(text: string): string {
 
 function tidy(html: string): string {
   return html
-    .replace(/[ \t\r\n]+/g, ' ')
+    .replace(/(<[^>]*>)|[ \t\r\n]+/g, (_match, tag?: string) => tag ?? ' ')
     .replace(/ ?<br> ?/g, '<br>')
     .trim();
 }
@@ -91,7 +91,6 @@ class Importer {
 
       const el = node as Element;
       const tag = el.tagName;
-      if (this.isRemoved(el)) continue;
       const inner = this.inline(el.childNodes);
 
       if (tag === 'BR') {
@@ -115,18 +114,12 @@ class Importer {
     return out;
   }
 
-  private isRemoved(el: Element): boolean {
-    if (!REMOVED_TAGS.has(el.tagName)) return false;
-    this.warn(`<${el.tagName.toLowerCase()}> was removed`);
-    return true;
-  }
-
   private textWithBreaks(nodes: Iterable<Node>): string {
     let out = '';
     for (const node of nodes) {
       if (node.nodeType === TEXT) {
         out += escapeText(node.textContent ?? '');
-      } else if (node.nodeType === ELEMENT && !this.isRemoved(node as Element)) {
+      } else if (node.nodeType === ELEMENT) {
         out += (node as Element).tagName === 'BR' ? '<br>' : this.textWithBreaks(node.childNodes);
       }
     }
@@ -139,7 +132,7 @@ class Importer {
       this.warn(`<${el.tagName.toLowerCase()}> was imported as a level 4 heading`);
       level = 4;
     }
-    if (Array.from(el.children).some((child) => child.tagName !== 'BR' && !REMOVED_TAGS.has(child.tagName))) {
+    if (Array.from(el.children).some((child) => child.tagName !== 'BR')) {
       this.warn('formatting inside a heading was removed');
     }
     const sizeClass = Array.from(el.classList).find((cls) => cls.startsWith('govuk-heading-'));
@@ -183,6 +176,7 @@ class Importer {
       const inlineNodes: Node[] = [];
       const item: ListItem = { content: '' };
       const hasContent = () => inlineNodes.some((node) => node.textContent?.trim());
+      let afterBlock = false;
 
       for (const node of Array.from(li.childNodes)) {
         const tag = node.nodeType === ELEMENT ? (node as Element).tagName : '';
@@ -203,13 +197,12 @@ class Importer {
         if (item.items && node.textContent?.trim()) {
           this.warn('text after a nested list was moved before it');
         }
-        if (tag && this.isRemoved(node as Element)) continue;
-        if (tag && !INLINE_TAGS.has(tag)) {
-          if (hasContent()) inlineNodes.push(li.ownerDocument.createElement('br'));
-          inlineNodes.push(...Array.from(node.childNodes));
-        } else {
-          inlineNodes.push(node);
+        const isBlock = tag !== '' && !INLINE_TAGS.has(tag);
+        if (node.textContent?.trim()) {
+          if ((isBlock || afterBlock) && hasContent()) inlineNodes.push(li.ownerDocument.createElement('br'));
+          afterBlock = isBlock;
         }
+        inlineNodes.push(...(isBlock ? Array.from(node.childNodes) : [node]));
       }
 
       item.content = tidy(this.inline(inlineNodes));
@@ -233,7 +226,7 @@ class Importer {
 
     return this.blocks(nodes)
       .map((block) => {
-        if (block.type === 'paragraph') return `<p class="govuk-body">${block.data.text}</p>`;
+        if (block.type === 'paragraph') return `<p class="govuk-${block.data.size}">${block.data.text}</p>`;
         if (block.type === 'list') {
           const { style, spaced, items } = block.data as ListData;
           return this.richList(style, spaced, items);
@@ -349,8 +342,13 @@ class Importer {
 }
 
 export function fromHtml(html: string, options: HtmlImportOptions = {}): HtmlImportResult {
-  const root = (options.parse ?? defaultParse)(html);
+  // Cloned because a caller's parser may hand back nodes that are still in a page
+  const root = (options.parse ?? defaultParse)(html).cloneNode(true) as ParentNode;
   const importer = new Importer();
+  for (const el of Array.from(root.querySelectorAll(REMOVED_TAGS))) {
+    importer.warn(`<${el.tagName.toLowerCase()}> was removed`);
+    el.remove();
+  }
   const blocks = importer.blocks(root.childNodes);
   return { blocks, warnings: importer.warnings };
 }

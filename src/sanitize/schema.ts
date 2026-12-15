@@ -57,15 +57,14 @@ function merge(...schemas: SanitizeSchema[]): SanitizeSchema {
 }
 
 const COMPONENTS: Record<GovukComponentName, SanitizeSchema> = {
-  heading: {
+  heading: merge(INLINE, {
     h1: { class: HEADING_CLASSES },
     h2: { class: HEADING_CLASSES },
     h3: { class: HEADING_CLASSES },
     h4: { class: HEADING_CLASSES },
     h5: { class: HEADING_CLASSES },
     h6: { class: HEADING_CLASSES },
-    br: {},
-  },
+  }),
   paragraph: merge(INLINE, { p: { class: BODY_CLASSES } }),
   list: merge(INLINE, { ul: { class: LIST_CLASSES }, ol: { class: LIST_CLASSES }, li: {} }),
   'inset-text': merge(INLINE, BLOCKS, { div: { class: ['govuk-inset-text'] } }),

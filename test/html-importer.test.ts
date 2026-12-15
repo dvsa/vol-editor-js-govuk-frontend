@@ -152,10 +152,43 @@ describe('fromHtml', () => {
       <h2>Title<style>.x{color:red}</style></h2>
       <p>Hi<style>.x{color:red}</style><script>alert(1)</script></p>
       <ul><li>one<script>alert(2)</script></li></ul>
+      <script class="govuk-inset-text">alert(3)</script>
+      <details><summary>More<script>alert(4)</script></summary>Body</details>
     `);
 
-    expect(blocks.map((b) => b.data.text ?? b.data.items)).toEqual(['Title', 'Hi', ['one']]);
+    expect(blocks.map((b) => b.data.text ?? b.data.items ?? b.data.summaryText)).toEqual([
+      'Title',
+      'Hi',
+      ['one'],
+      'More',
+    ]);
     expect(warnings).toEqual(['<style> was removed', '<script> was removed']);
+  });
+
+  it('leaves the nodes a supplied parser returns untouched', () => {
+    const body = new DOMParser().parseFromString('<p>a<script>b</script></p>', 'text/html').body;
+    fromHtml('', { parse: () => body });
+
+    expect(body.innerHTML).toBe('<p>a<script>b</script></p>');
+  });
+
+  it('keeps whitespace inside link addresses', () => {
+    const { blocks } = fromHtml('<p>Some   text <a href="/files/a  b">Download</a></p>');
+
+    expect(blocks[0].data.text).toBe('Some text <a href="/files/a  b">Download</a>');
+  });
+
+  it('separates text that follows a block inside a list item', () => {
+    const items = (html: string) => fromHtml(html).blocks[0].data.items;
+
+    expect(items('<ul><li><p>First</p>Second</li></ul>')).toEqual(['First<br>Second']);
+    expect(items('<ul><li><p>First</p> <p></p> </li></ul>')).toEqual(['First']);
+  });
+
+  it('keeps paragraph sizes inside other components', () => {
+    const { blocks } = fromHtml('<div class="govuk-inset-text"><p class="govuk-body-l">Lead</p><p>Rest</p></div>');
+
+    expect(blocks[0].data.html).toBe('<p class="govuk-body-l">Lead</p><p class="govuk-body">Rest</p>');
   });
 
   it('reports what it could not keep', () => {

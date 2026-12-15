@@ -91,7 +91,7 @@ export abstract class GovukBlockTool<
 
   /** Whether editable HTML holds anything a reader would see. */
   protected hasText(html: string): boolean {
-    return html.replace(/<br\s*\/?>|&nbsp;/g, '').trim() !== '';
+    return html.replace(/<[^>]*>|&nbsp;/g, '').trim() !== '';
   }
 
   /**
