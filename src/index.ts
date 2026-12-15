@@ -33,6 +33,14 @@ export async function saveWithHtml(editor: EditorJS): Promise<GovukOutputData> {
   return { ...data, renderedHtml, pluginVersion: PLUGIN_VERSION };
 }
 
+// HTML import
+export { fromHtml } from './import/html-importer.js';
+export type { HtmlImportResult, HtmlImportOptions, ImportedBlock } from './import/html-importer.js';
+
+// Sanitise schema
+export { sanitizeSchema } from './sanitize/schema.js';
+export type { SanitizeSchema, ElementRules, AttributeRule } from './sanitize/schema.js';
+
 // Migration
 export { migrate } from './migrate/index.js';
 export type { MigrateOptions } from './migrate/index.js';
@@ -70,8 +78,8 @@ export { GovukVisuallyHidden } from './inline-tools/govuk-visually-hidden.js';
 
 // Data types
 export type { HeadingData } from './tools/heading.js';
-export type { ParagraphData } from './tools/paragraph.js';
-export type { ListData } from './tools/list.js';
+export type { ParagraphData, ParagraphConfig } from './tools/paragraph.js';
+export type { ListData, ListItem, ListItemData, ListStyle } from './tools/list.js';
 export type { InsetTextData } from './tools/inset-text.js';
 export type { WarningTextData } from './tools/warning-text.js';
 export type { DetailsData } from './tools/details.js';

@@ -7,6 +7,8 @@ Editor.js block tools that render GOV.UK Design System components.
 ## Features
 
 - 15 block tools covering core GOV.UK Design System components
+- Nested lists, with Tab and Shift+Tab to indent and outdent
+- Import existing GOV.UK HTML into editor blocks
 - 2 inline tools (Tag, Visually Hidden)
 - WYSIWYG editing with contentEditable
 - Export to GOV.UK Frontend HTML using precompiled Nunjucks — zero runtime compiler dependency
@@ -50,6 +52,20 @@ const editor = new EditorJS({
 })
 ```
 
+### Without a bundler
+
+A single-file build exposes everything as `window.EditorJsGovukFrontend`:
+
+```html
+<link rel="stylesheet" href="node_modules/@vitriltd/editor-js-govuk-frontend/dist/editor-overrides.css">
+<script src="node_modules/@editorjs/editorjs/dist/editorjs.umd.js"></script>
+<script src="node_modules/@vitriltd/editor-js-govuk-frontend/dist/editor-js-govuk-frontend.js"></script>
+<script>
+  const { govukTools, saveWithHtml } = EditorJsGovukFrontend
+  const editor = new EditorJS({ holder: 'editorjs', tools: govukTools() })
+</script>
+```
+
 ## Security
 
 `renderToHtml()` / `migrate()` produce **raw HTML** that includes the rich-text content authored in the editor (bold, links, inline tags, etc.). This is by design — it's what makes the output render as real GOV.UK components.
@@ -62,6 +78,21 @@ container.innerHTML = DOMPurify.sanitize(renderToHtml(data))
 ```
 
 The library applies defence-in-depth — structural fields (sizes, list styles) are allow-listed, and `javascript:`/`data:` href schemes are stripped — and the editor tools set Editor.js `sanitize` configs. **These are not a substitute for sanitising untrusted output** (they don't, for example, decode HTML-entity-encoded payloads or strip event-handler attributes). When authors are trusted (e.g. an authenticated internal CMS), no extra sanitisation is required.
+
+### Sanitising on the server
+
+`sanitizeSchema()` returns every element, attribute and class the renderer can emit, so a server-side sanitiser can be configured from the library instead of keeping its own copy of the markup:
+
+```ts
+import { sanitizeSchema } from '@vitriltd/editor-js-govuk-frontend'
+
+sanitizeSchema(['paragraph', 'list', 'warning-text'])
+// { p: { class: ['govuk-body', 'govuk-body-l', 'govuk-body-s'] }, a: { href: true, class: ['govuk-link'] }, ... }
+```
+
+Each attribute is either `true` (any value, apply your own URL rules to `href`) or a list of allowed values; for `class` the list is of allowed class names. Omit the argument to cover all components.
+
+The same data ships as `dist/sanitize-schema.json`, keyed by component, for consumers that are not JavaScript. `dist/sanitize-fixture.html` holds every component rendered in every variant: a sanitiser built from the schema should pass it through unchanged, which makes a useful test.
 
 ## Configuration
 
@@ -76,6 +107,7 @@ const editor = new EditorJS({
 
     // Per-component config (keyed by component slug)
     heading: { levels: [1, 2, 3] },
+    paragraph: { placeholder: 'Start typing...' },
   }),
 })
 ```
@@ -128,6 +160,29 @@ console.log(output.renderedHtml)
 ```
 
 `saveWithHtml()` returns the standard Editor.js output data with a `renderedHtml` property appended.
+
+## Importing HTML
+
+`fromHtml()` turns existing HTML into editor blocks. It understands headings, paragraphs, lists (including nested lists), inset text, warning text, details and section breaks, and lists anything it could not keep:
+
+```ts
+import { fromHtml } from '@vitriltd/editor-js-govuk-frontend'
+
+const { blocks, warnings } = fromHtml('<p class="govuk-body">Hello</p><ul class="list"><li>One</li></ul>')
+// warnings: ['class "list" on <ul> was dropped']
+
+const editor = new EditorJS({ holder: 'editorjs', tools: govukTools(), data: { blocks } })
+```
+
+Script and style elements are removed, and so are links to anything other than `http`, `https`, `mailto` or `tel` addresses and relative paths.
+
+It uses the browser's `DOMParser`. Outside a browser, pass a parser:
+
+```ts
+import { JSDOM } from 'jsdom'
+
+fromHtml(html, { parse: (html) => new JSDOM(html).window.document.body })
+```
 
 ## Advanced usage
 

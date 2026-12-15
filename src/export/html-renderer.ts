@@ -8,6 +8,9 @@
 import type { OutputData, OutputBlockData } from '@editorjs/editorjs';
 import { renderComponent } from '../nunjucks-runtime.js';
 import { HEADING_SIZE_MAP } from '../tools/heading.js';
+import { listClasses, listTag } from '../tools/list.js';
+import type { ListItemData } from '../tools/list.js';
+import { sanitizeUrl } from '../sanitize/url.js';
 
 type BlockRenderer = (data: Record<string, any>) => string;
 
@@ -15,27 +18,6 @@ type BlockRenderer = (data: Record<string, any>) => string;
 const linkClassByBlockType: Record<string, string> = {
   notificationBanner: 'govuk-notification-banner__link',
 };
-
-/** URL schemes allowed in `href`. Everything else is treated as unsafe. */
-const SAFE_URL_SCHEME = /^(?:https?|mailto|tel):/i;
-
-/**
- * Neutralise dangerous URL schemes (`javascript:`, `data:`, `vbscript:`, …) in an
- * href, returning `#` when the scheme is not allow-listed. Relative URLs and
- * anchors (no scheme) pass through unchanged.
- *
- * Defence-in-depth only — it does not decode HTML entities, so it is NOT a
- * substitute for sanitising untrusted rich-text output (see the Security section
- * of the README).
- */
-function sanitizeUrl(raw: string): string {
-  // Browsers ignore ASCII control chars/whitespace when parsing a scheme.
-  const cleaned = raw.replace(/[\u0000-\u0020]/g, '');
-  if (/^[a-z][a-z0-9+.-]*:/i.test(cleaned) && !SAFE_URL_SCHEME.test(cleaned)) {
-    return '#';
-  }
-  return raw;
-}
 
 /**
  * Add GDS link classes to bare `<a>` tags in rendered HTML, and neutralise
@@ -75,8 +57,20 @@ function escapeHtml(text: string): string {
 // other value falls back to the default, so untrusted data can't break out of
 // the attribute (these are enums, never rich text — unlike `text`/`html`).
 const PARAGRAPH_SIZES = new Set(['body-l', 'body', 'body-s']);
-const LIST_STYLES = new Set(['bullet', 'number']);
 const SECTION_BREAK_SIZES = new Set(['xl', 'l', 'm']);
+
+function renderList(style: unknown, spaced: unknown, items: ListItemData[], depth: number): string {
+  const tag = listTag(style);
+  const pad = '  '.repeat(depth * 2);
+  const rendered = items.map((item) => {
+    if (typeof item === 'string' || !item.items?.length) {
+      return `${pad}  <li>${typeof item === 'string' ? item : item.content}</li>`;
+    }
+    const sublist = renderList(item.style ?? style, item.spaced ?? spaced, item.items, depth + 1);
+    return `${pad}  <li>${item.content}\n${sublist}\n${pad}  </li>`;
+  });
+  return `${pad}<${tag} class="${listClasses(style, spaced)}">\n${rendered.join('\n')}\n${pad}</${tag}>`;
+}
 
 /** Direct HTML renderers for simple components */
 const directRenderers: Record<string, BlockRenderer> = {
@@ -91,12 +85,7 @@ const directRenderers: Record<string, BlockRenderer> = {
     return `<p class="govuk-${size}">${data.text}</p>`;
   },
 
-  list: (data) => {
-    const style = LIST_STYLES.has(data.style) ? data.style : 'bullet';
-    const tag = style === 'number' ? 'ol' : 'ul';
-    const items = (data.items ?? []).map((item: string) => `  <li>${item}</li>`).join('\n');
-    return `<${tag} class="govuk-list govuk-list--${style}">\n${items}\n</${tag}>`;
-  },
+  list: (data) => renderList(data.style, data.spaced, data.items ?? [], 0),
 
   sectionBreak: (data) => {
     const size = SECTION_BREAK_SIZES.has(data.size) ? data.size : 'xl';
@@ -124,11 +113,11 @@ const nunjucksComponents: Record<string, string> = {
  * Map Editor.js block data to govuk-frontend macro params.
  * Most map 1:1, but some need minor transformations.
  */
-function toMacroParams(toolName: string, data: Record<string, any>): Record<string, any> {
+function toMacroParams(toolName: string, data: Record<string, any>, occurrence: number): Record<string, any> {
   switch (toolName) {
     case 'warningText':
       return {
-        text: data.text,
+        html: data.text,
         iconFallbackText: data.iconFallbackText ?? 'Warning',
       };
 
@@ -136,6 +125,7 @@ function toMacroParams(toolName: string, data: Record<string, any>): Record<stri
       return {
         type: data.type || undefined,
         titleText: data.titleText,
+        titleId: occurrence > 1 ? `govuk-notification-banner-title-${occurrence}` : undefined,
         html: data.html,
       };
 
@@ -206,7 +196,7 @@ function toMacroParams(toolName: string, data: Record<string, any>): Record<stri
 /**
  * Render a single Editor.js block to GOV.UK Frontend HTML.
  */
-function renderBlock(block: OutputBlockData): string {
+function renderBlock(block: OutputBlockData, occurrence: number): string {
   const { type, data } = block;
   let html: string;
 
@@ -217,7 +207,7 @@ function renderBlock(block: OutputBlockData): string {
     // Nunjucks renderers
     const componentSlug = nunjucksComponents[type];
     if (componentSlug) {
-      const params = toMacroParams(type, data);
+      const params = toMacroParams(type, data, occurrence);
       html = renderComponent(componentSlug, params);
     } else {
       // Unknown block type — return empty
@@ -227,7 +217,7 @@ function renderBlock(block: OutputBlockData): string {
   }
 
   // Post-process: add GDS link classes to any <a> tags
-  if (html.includes('<a ') || html.includes('<a>')) {
+  if (type !== 'button' && (html.includes('<a ') || html.includes('<a>'))) {
     html = addLinkClasses(html, type);
   }
 
@@ -247,5 +237,9 @@ function renderBlock(block: OutputBlockData): string {
  * ```
  */
 export function renderToHtml(data: OutputData): string {
-  return data.blocks.map(renderBlock).filter(Boolean).join('\n\n');
+  const seen: Record<string, number> = {};
+  return data.blocks
+    .map((block) => renderBlock(block, (seen[block.type] = (seen[block.type] ?? 0) + 1)))
+    .filter(Boolean)
+    .join('\n\n');
 }
