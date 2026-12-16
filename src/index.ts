@@ -77,7 +77,7 @@ export { GovukTagInline } from './inline-tools/govuk-tag.js';
 export { GovukVisuallyHidden } from './inline-tools/govuk-visually-hidden.js';
 
 // Data types
-export type { HeadingData } from './tools/heading.js';
+export type { HeadingData, HeadingConfig, HeadingSize } from './tools/heading.js';
 export type { ParagraphData, ParagraphConfig } from './tools/paragraph.js';
 export type { ListData, ListItem, ListItemData, ListStyle } from './tools/list.js';
 export type { InsetTextData } from './tools/inset-text.js';

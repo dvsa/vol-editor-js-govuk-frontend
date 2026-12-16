@@ -1,4 +1,6 @@
 import type { OutputBlockData } from '@editorjs/editorjs';
+import { HEADING_SIZE_MAP, headingSize } from '../tools/heading.js';
+import type { HeadingData } from '../tools/heading.js';
 import { listClasses, listTag } from '../tools/list.js';
 import type { ListData, ListItem, ListItemData } from '../tools/list.js';
 import { sanitizeUrl } from '../sanitize/url.js';
@@ -27,12 +29,6 @@ const REMOVED_TAGS = 'script, style, template, noscript';
 const PARAGRAPH_SIZES: Record<string, string> = {
   'govuk-body-l': 'body-l',
   'govuk-body-s': 'body-s',
-};
-const HEADING_CLASS_BY_LEVEL: Record<number, string> = {
-  1: 'govuk-heading-xl',
-  2: 'govuk-heading-l',
-  3: 'govuk-heading-m',
-  4: 'govuk-heading-s',
 };
 
 function defaultParse(html: string): ParentNode {
@@ -135,12 +131,12 @@ class Importer {
     if (Array.from(el.children).some((child) => child.tagName !== 'BR')) {
       this.warn('formatting inside a heading was removed');
     }
-    const sizeClass = Array.from(el.classList).find((cls) => cls.startsWith('govuk-heading-'));
-    if (sizeClass && sizeClass !== HEADING_CLASS_BY_LEVEL[level]) {
-      this.warn(`<h${level}> with ${sizeClass} was imported at the default size for its level`);
-    }
-    this.dropClasses(el, Object.values(HEADING_CLASS_BY_LEVEL));
-    return { type: 'heading', data: { text: tidy(this.textWithBreaks(el.childNodes)), level } };
+    const data: HeadingData = { text: tidy(this.textWithBreaks(el.childNodes)), level };
+    const sizeClass = Array.from(el.classList).find((cls) => Object.values(HEADING_SIZE_MAP).includes(cls));
+    const size = headingSize(level, sizeClass?.replace('govuk-heading-', ''));
+    if (size) data.size = size;
+    this.dropClasses(el, Object.values(HEADING_SIZE_MAP));
+    return { type: 'heading', data };
   }
 
   private paragraph(el: Element): ImportedBlock | null {

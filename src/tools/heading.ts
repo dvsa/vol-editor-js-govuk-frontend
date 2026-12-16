@@ -9,15 +9,42 @@ export const HEADING_SIZE_MAP: Record<number, string> = {
   4: 'govuk-heading-s',
 };
 
+export type HeadingSize = 'xl' | 'l' | 'm' | 's';
+
+const HEADING_SIZES: { size: HeadingSize; label: string }[] = [
+  { size: 'xl', label: 'Extra large' },
+  { size: 'l', label: 'Large' },
+  { size: 'm', label: 'Medium' },
+  { size: 's', label: 'Small' },
+];
+
+export function headingClass(level: unknown, size?: unknown): string {
+  if (HEADING_SIZES.some((option) => option.size === size)) return `govuk-heading-${size}`;
+  return HEADING_SIZE_MAP[level as number] ?? 'govuk-heading-l';
+}
+
+export function headingSize(level: number, size?: unknown): HeadingSize | undefined {
+  const cls = headingClass(level, size);
+  return cls === headingClass(level) ? undefined : (cls.replace('govuk-heading-', '') as HeadingSize);
+}
+
 export interface HeadingData {
   text: string;
   level: number;
+  size?: HeadingSize;
 }
 
 export interface HeadingConfig {
   levels?: number[];
   defaultLevel?: number;
+  sizes?: Record<number, HeadingSize>;
   [key: string]: unknown;
+}
+
+function sized(data: HeadingData, size: unknown, config: HeadingConfig): HeadingData {
+  const { size: _previous, ...rest } = data;
+  const chosen = headingSize(data.level, size ?? config.sizes?.[data.level]);
+  return chosen ? { ...rest, size: chosen } : rest;
 }
 
 export class GovukHeading extends GovukBlockTool<HeadingData, HeadingConfig> {
@@ -30,7 +57,8 @@ export class GovukHeading extends GovukBlockTool<HeadingData, HeadingConfig> {
   static get conversionConfig() {
     return {
       export: (data: HeadingData) => data.text,
-      import: (text: string) => ({ text, level: 2 }),
+      import: (text: string, config: HeadingConfig = {}) =>
+        sized({ text, level: config.defaultLevel ?? 2 }, undefined, config),
     };
   }
 
@@ -39,10 +67,7 @@ export class GovukHeading extends GovukBlockTool<HeadingData, HeadingConfig> {
   }
 
   get defaultData(): HeadingData {
-    return {
-      text: '',
-      level: this.config.defaultLevel ?? 2,
-    };
+    return sized({ text: '', level: this.config.defaultLevel ?? 2 }, undefined, this.config);
   }
 
   private get levels(): number[] {
@@ -50,7 +75,7 @@ export class GovukHeading extends GovukBlockTool<HeadingData, HeadingConfig> {
   }
 
   private get sizeClass(): string {
-    return HEADING_SIZE_MAP[this.data.level] ?? 'govuk-heading-l';
+    return headingClass(this.data.level, this.data.size);
   }
 
   renderEdit(): HTMLElement {
@@ -65,10 +90,9 @@ export class GovukHeading extends GovukBlockTool<HeadingData, HeadingConfig> {
   }
 
   extractData(): HeadingData {
-    return {
-      text: this.getEditableHtml(this.headingEl),
-      level: this.data.level,
-    };
+    const data: HeadingData = { text: this.getEditableHtml(this.headingEl), level: this.data.level };
+    const size = headingSize(data.level, this.data.size);
+    return size ? { ...data, size } : data;
   }
 
   validate(data: HeadingData): boolean {
@@ -76,16 +100,28 @@ export class GovukHeading extends GovukBlockTool<HeadingData, HeadingConfig> {
   }
 
   renderSettings(): GovukMenuConfig {
-    return this.levels.map((level) => ({
-      icon: icons.heading,
-      label: `Heading ${level}`,
-      isActive: this.data.level === level,
-      closeOnActivate: true,
-      onActivate: () => {
-        this.data = { ...this.extractData(), level };
-        this.rerender();
-      },
-    }));
+    return [
+      ...this.levels.map((level) => ({
+        icon: icons.heading,
+        label: `Heading ${level}`,
+        isActive: this.data.level === level,
+        closeOnActivate: true,
+        onActivate: () => {
+          this.data = sized({ ...this.extractData(), level }, undefined, this.config);
+          this.rerender();
+        },
+      })),
+      ...HEADING_SIZES.map(({ size, label }) => ({
+        icon: icons.heading,
+        label: `${label} text`,
+        isActive: this.sizeClass === `govuk-heading-${size}`,
+        closeOnActivate: true,
+        onActivate: () => {
+          this.data = sized(this.extractData(), size, this.config);
+          this.rerender();
+        },
+      })),
+    ];
   }
 
 }
