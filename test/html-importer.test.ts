@@ -93,6 +93,22 @@ describe('fromHtml', () => {
     ]);
   });
 
+  it('keeps a heading size that differs from its level', () => {
+    const { blocks, warnings } = fromHtml(
+      '<h2 class="govuk-heading-m">Medium</h2><h3 class="govuk-heading-s">Small</h3><h3 class="govuk-heading-m">Default</h3>'
+    );
+
+    expect(blocks.map((b) => b.data)).toEqual([
+      { text: 'Medium', level: 2, size: 'm' },
+      { text: 'Small', level: 3, size: 's' },
+      { text: 'Default', level: 3 },
+    ]);
+    expect(warnings).toEqual([]);
+    expect(renderToHtml({ blocks } as any)).toBe(
+      '<h2 class="govuk-heading-m">Medium</h2>\n\n<h3 class="govuk-heading-s">Small</h3>\n\n<h3 class="govuk-heading-m">Default</h3>'
+    );
+  });
+
   it('keeps line breaks in headings', () => {
     const { blocks, warnings } = fromHtml('<h2>Line one<br>Line <em>two</em></h2>');
 

@@ -7,7 +7,7 @@
 
 import type { OutputData, OutputBlockData } from '@editorjs/editorjs';
 import { renderComponent } from '../nunjucks-runtime.js';
-import { HEADING_SIZE_MAP } from '../tools/heading.js';
+import { headingClass } from '../tools/heading.js';
 import { listClasses, listTag } from '../tools/list.js';
 import type { ListItemData } from '../tools/list.js';
 import { sanitizeUrl } from '../sanitize/url.js';
@@ -76,8 +76,7 @@ function renderList(style: unknown, spaced: unknown, items: ListItemData[], dept
 const directRenderers: Record<string, BlockRenderer> = {
   heading: (data) => {
     const level = Math.max(1, Math.min(6, Math.floor(Number(data.level)))) || 2;
-    const cls = HEADING_SIZE_MAP[level] ?? 'govuk-heading-l';
-    return `<h${level} class="${cls}">${data.text}</h${level}>`;
+    return `<h${level} class="${headingClass(level, data.size)}">${data.text}</h${level}>`;
   },
 
   paragraph: (data) => {

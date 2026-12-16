@@ -114,6 +114,18 @@ const editor = new EditorJS({
 
 Omit `components` to enable all block tools.
 
+### Heading sizes
+
+A heading's size follows its level: `<h1>` extra large, `<h2>` large, `<h3>` medium, `<h4>` small. That is the GOV.UK scale for long-content pages. To use the standard scale instead, where an `<h1>` is large, set the size for each level:
+
+```ts
+govukTools({
+  heading: { sizes: { 1: 'l', 2: 'm', 3: 's' } },
+})
+```
+
+New headings and level changes then take those sizes. The block settings also let an author pick a size for one heading. A size that differs from the level's own is saved as `size` in the block data (`{ text, level, size }`), so `renderToHtml()` needs no config. The GOV.UK guidance is to keep to one of the two scales, and to accessibility test anything else.
+
 ## Components
 
 ### Block tools

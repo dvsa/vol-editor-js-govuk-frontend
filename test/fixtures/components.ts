@@ -11,7 +11,10 @@ const richBlocks =
 const tagColours = ['', 'grey', 'green', 'teal', 'purple', 'magenta', 'red', 'orange', 'yellow'];
 
 export const componentFixtures: Record<GovukComponentName, Block[]> = {
-  heading: [1, 2, 3, 4, 5, 6].map((level) => ({ type: 'heading', data: { text: rich, level } })),
+  heading: [
+    ...[1, 2, 3, 4, 5, 6].map((level) => ({ type: 'heading', data: { text: rich, level } })),
+    ...['xl', 'l', 'm', 's'].map((size) => ({ type: 'heading', data: { text: 'Title', level: 2, size } })),
+  ],
   paragraph: ['body-l', 'body', 'body-s'].map((size) => ({ type: 'paragraph', data: { text: rich, size } })),
   list: [
     { type: 'list', data: { style: 'bullet', items: [rich, { content: 'a', items: ['b'], style: 'number' }] } },
