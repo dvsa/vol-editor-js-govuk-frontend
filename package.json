@@ -1,6 +1,6 @@
 {
   "name": "@vitriltd/editor-js-govuk-frontend",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "MIT",
   "description": "Editor.js block tools that render GOV.UK Design System components",
   "type": "module",
@@ -16,8 +16,14 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
-    "./dist/editor-overrides.css": "./dist/editor-overrides.css"
+    "./browser": "./dist/editor-js-govuk-frontend.js",
+    "./dist/editor-js-govuk-frontend.js": "./dist/editor-js-govuk-frontend.js",
+    "./dist/editor-overrides.css": "./dist/editor-overrides.css",
+    "./dist/sanitize-schema.json": "./dist/sanitize-schema.json",
+    "./dist/sanitize-fixture.html": "./dist/sanitize-fixture.html"
   },
+  "unpkg": "./dist/editor-js-govuk-frontend.js",
+  "jsdelivr": "./dist/editor-js-govuk-frontend.js",
   "sideEffects": [
     "*.css"
   ],
@@ -26,7 +32,7 @@
   ],
   "scripts": {
     "precompile": "tsx scripts/precompile-templates.ts",
-    "build": "npm run precompile && vite build",
+    "build": "npm run precompile && vite build && vite build --config vite.browser.config.ts && tsx scripts/write-sanitize-schema.ts",
     "prepublishOnly": "npm run build",
     "dev": "npm run precompile && VITE_DEV=1 vite --config vite.dev.config.ts",
     "build:demo": "npm run precompile && vite build --config vite.dev.config.ts && cp -r node_modules/govuk-frontend/dist/govuk/assets/. demo-dist/assets/",
@@ -34,10 +40,12 @@
     "test:watch": "vitest"
   },
   "devDependencies": {
-    "@editorjs/editorjs": "^2.30.0",
+    "@editorjs/editorjs": "^2.31.7",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^25.2.3",
-    "govuk-frontend": "^6.2.0",
+    "govuk-frontend": "^6.6.0",
     "highlight.js": "^11.11.1",
+    "jsdom": "^31.3.0",
     "nunjucks": "^3.2.4",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0",

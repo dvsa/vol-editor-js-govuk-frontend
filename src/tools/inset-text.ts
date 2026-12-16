@@ -17,6 +17,7 @@ export class GovukInsetText extends GovukBlockTool<InsetTextData> {
       html: {
         br: true, a: { href: true }, b: true, i: true,
         strong: true, em: true, p: { class: true },
+        ul: { class: true }, ol: { class: true }, li: true,
       },
     };
   }

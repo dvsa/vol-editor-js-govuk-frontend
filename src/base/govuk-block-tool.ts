@@ -89,6 +89,11 @@ export abstract class GovukBlockTool<
     return data !== undefined && data !== null;
   }
 
+  /** Whether editable HTML holds anything a reader would see. */
+  protected hasText(html: string): boolean {
+    return html.replace(/<[^>]*>|&nbsp;/g, '').trim() !== '';
+  }
+
   /**
    * Make an element content-editable (unless in read-only mode).
    * Sets up placeholder text support.

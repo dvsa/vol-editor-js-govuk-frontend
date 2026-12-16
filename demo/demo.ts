@@ -40,7 +40,7 @@ const editor = new EditorJS({
       },
       {
         type: 'list',
-        data: { style: 'bullet', items: ['Apples', 'Oranges', 'Pears'] },
+        data: { style: 'bullet', items: ['Apples', { content: 'Oranges', items: ['Seville', 'Blood'] }, 'Pears'] },
       },
       {
         type: 'heading',

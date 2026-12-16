@@ -68,6 +68,47 @@ describe('renderToHtml', () => {
       }));
       expect(html).toContain('<ol class="govuk-list govuk-list--number">');
     });
+
+    it('renders plain and spaced lists', () => {
+      const html = renderToHtml(makeOutput({
+        type: 'list',
+        data: { style: 'plain', spaced: true, items: ['One'] },
+      }));
+      expect(html).toBe('<ul class="govuk-list govuk-list--spaced">\n  <li>One</li>\n</ul>');
+    });
+
+    it('renders nested lists in their own style', () => {
+      const html = renderToHtml(makeOutput({
+        type: 'list',
+        data: {
+          style: 'bullet',
+          items: ['One', { content: 'Two', items: ['Inner'], style: 'number' }, { content: 'Three', items: ['Same'] }],
+        },
+      }));
+      expect(html).toBe([
+        '<ul class="govuk-list govuk-list--bullet">',
+        '  <li>One</li>',
+        '  <li>Two',
+        '    <ol class="govuk-list govuk-list--number">',
+        '      <li>Inner</li>',
+        '    </ol>',
+        '  </li>',
+        '  <li>Three',
+        '    <ul class="govuk-list govuk-list--bullet">',
+        '      <li>Same</li>',
+        '    </ul>',
+        '  </li>',
+        '</ul>',
+      ].join('\n'));
+    });
+
+    it('falls back to a bullet list for an unknown style', () => {
+      const html = renderToHtml(makeOutput({
+        type: 'list',
+        data: { style: '"><script>', items: ['One'] },
+      }));
+      expect(html).toContain('<ul class="govuk-list govuk-list--bullet">');
+    });
   });
 
   describe('Section break', () => {
@@ -109,6 +150,27 @@ describe('renderToHtml', () => {
       expect(html).toContain('govuk-warning-text__icon');
       expect(html).toContain('You can be fined');
       expect(html).toContain('Warning');
+    });
+  });
+
+  describe('Warning text formatting', () => {
+    it('keeps inline formatting in the warning', () => {
+      const html = renderToHtml(makeOutput({
+        type: 'warningText',
+        data: { text: 'You can be <strong>fined</strong>', iconFallbackText: 'Warning' },
+      }));
+      expect(html).toContain('You can be <strong>fined</strong>');
+    });
+  });
+
+  describe('Notification banner ids', () => {
+    it('gives each banner in a document its own title id', () => {
+      const banner = { type: 'notificationBanner', data: { type: '', titleText: 'Important', html: 'Text' } };
+      const html = renderToHtml(makeOutput(banner, banner));
+
+      expect(html.match(/id="govuk-notification-banner-title"/g)).toHaveLength(1);
+      expect(html).toContain('id="govuk-notification-banner-title-2"');
+      expect(html).toContain('aria-labelledby="govuk-notification-banner-title-2"');
     });
   });
 

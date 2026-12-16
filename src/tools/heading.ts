@@ -71,6 +71,10 @@ export class GovukHeading extends GovukBlockTool<HeadingData, HeadingConfig> {
     };
   }
 
+  validate(data: HeadingData): boolean {
+    return this.hasText(data.text);
+  }
+
   renderSettings(): GovukMenuConfig {
     return this.levels.map((level) => ({
       icon: icons.heading,

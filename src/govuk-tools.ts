@@ -53,6 +53,7 @@ function toCamelCase(slug: string): string {
 /** Components that support the inline toolbar */
 const INLINE_TOOLBAR_COMPONENTS: GovukComponentName[] = [
   'paragraph',
+  'list',
   'inset-text',
   'warning-text',
   'details',

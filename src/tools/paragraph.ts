@@ -7,7 +7,12 @@ export interface ParagraphData {
   size: 'body-l' | 'body' | 'body-s';
 }
 
-export class GovukParagraph extends GovukBlockTool<ParagraphData> {
+export interface ParagraphConfig {
+  placeholder?: string;
+  [key: string]: unknown;
+}
+
+export class GovukParagraph extends GovukBlockTool<ParagraphData, ParagraphConfig> {
   private paragraphEl!: HTMLElement;
 
   static get toolbox() {
@@ -38,7 +43,7 @@ export class GovukParagraph extends GovukBlockTool<ParagraphData> {
     this.paragraphEl.className = this.sizeClass;
     this.paragraphEl.innerHTML = this.data.text;
 
-    this.makeEditable(this.paragraphEl, { placeholder: 'Start typing...' });
+    this.makeEditable(this.paragraphEl, { placeholder: this.config.placeholder ?? 'Start typing...' });
 
     return this.paragraphEl;
   }
@@ -48,6 +53,10 @@ export class GovukParagraph extends GovukBlockTool<ParagraphData> {
       text: this.getEditableHtml(this.paragraphEl),
       size: this.data.size,
     };
+  }
+
+  validate(data: ParagraphData): boolean {
+    return this.hasText(data.text);
   }
 
   renderSettings(): GovukMenuConfig {
